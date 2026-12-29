@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gsmdeblocageserveur.com/schemas/dhru-service.json",
+  "title": "GSM Déblocage Serveur - Dhru service",
+  "description": "Schéma de validation client pour un service du catalogue Dhru. Les propriétés supplémentaires sont autorisées afin de préserver les champs spécifiques de compatibilité.",
+  "type": "object",
+  "required": ["SERVICEID", "SERVICETYPE", "SERVICENAME", "CREDIT", "Requires.Custom"],
+  "properties": {
+    "SERVICEID": { "type": "integer", "minimum": 1 },
+    "SERVICETYPE": { "enum": ["IMEI", "SERVER"] },
+    "SERVICENAME": { "type": "string", "minLength": 1 },
+    "CREDIT": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "type": "string", "pattern": "^[0-9]+([.][0-9]+)?$" }] },
+    "TIME": { "type": "string" },
+    "INFO": { "type": "string" },
+    "Requires.Custom": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["fieldname", "fieldtype"],
+        "properties": {
+          "fieldname": { "type": "string", "minLength": 1 },
+          "fieldtype": { "enum": ["text", "dropdown"] },
+          "description": { "type": "string" },
+          "fieldoptions": { "type": "string" },
+          "required": { "type": "string" }
+        },
+        "additionalProperties": true
+      }
+    },
+    "CUSTOM": {
+      "type": "object",
+      "required": ["allow", "customname", "maxlength"],
+      "properties": {
+        "allow": { "type": ["string", "integer"] },
+        "customname": { "type": "string", "minLength": 1 },
+        "customlen": { "type": ["string", "integer"] },
+        "maxlength": { "type": ["string", "integer"], "pattern": "^[0-9]+$" }
+      },
+      "additionalProperties": true
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "SERVICETYPE": { "const": "IMEI" } }, "required": ["SERVICETYPE"] },
+      "then": { "required": ["CUSTOM"] }
+    }
+  ],
+  "additionalProperties": true
+}

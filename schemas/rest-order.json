@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gsmdeblocageserveur.com/schemas/rest-order.json",
+  "title": "GSM Déblocage Serveur - REST order request",
+  "description": "Structure d'exemple publiée pour une requête de commande REST. Les champs requis exacts sont à confirmer dans la documentation en ligne selon le type de service.",
+  "type": "object",
+  "properties": {
+    "service_id": { "type": "integer", "minimum": 1 },
+    "imei": { "type": "string" },
+    "fields": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean", "null"] } },
+    "reference": { "type": "string" }
+  },
+  "required": ["service_id"],
+  "additionalProperties": true
+}

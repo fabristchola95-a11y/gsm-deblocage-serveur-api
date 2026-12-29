@@ -4,54 +4,79 @@
 
 `POST https://gsmdeblocageserveur.com/public/api/index.php`
 
-Le format de requête est un formulaire HTTP (`application/x-www-form-urlencoded`) avec les champs suivants :
+Le chemin `/public/api/index.php` est un petit point d'entrée qui transmet la requête au contrôleur Dhru actif du site.
+
+Envoyez un formulaire HTTP (`application/x-www-form-urlencoded`) :
 
 | Champ | Description |
 | --- | --- |
-| `username` | Adresse e-mail du compte revendeur |
-| `apiaccesskey` | Clé API du compte |
+| `username` | E-mail ou nom d'utilisateur enregistré sur le compte |
+| `apiaccesskey` | Clé API ou token API |
 | `action` | Action demandée |
-| `requestformat` | `JSON` |
-| `parameters` | Paramètres de l'action, selon son format |
+| `requestformat` | Envoyez `JSON` |
+| `parameters` | Paramètres XML, JSON ou encodés en base64 |
 
-## Actions documentées
+Le nom d'utilisateur et la clé/token doivent tous les deux être fournis. Le compte et l'accès API doivent être actifs.
 
-| Action | Utilisation |
-| --- | --- |
-| `accountinfo` | Lire le solde et les informations du compte |
-| `imeiservicelist` | Lire le catalogue de services IMEI |
-| `serverservicelist` | Lire le catalogue de services serveur |
-| `getimeiservicedetails` | Lire le détail d'un service avec son `ID` |
-| `placeimeiorder` | Soumettre une commande individuelle |
-| `getimeiorder` | Lire le statut et le résultat d'une commande |
-| `placeimeiorderbulk` | Soumettre des commandes groupées |
-| `placebulkorder` | Soumettre des commandes groupées au format utilisé par l'exemple GSM Theme du dépôt |
-| `getimeiorderbulk` | Lire plusieurs statuts |
+## Actions réellement prises en charge
 
-La disponibilité effective d'une action dépend de l'implémentation active sur le serveur. Vérifiez la documentation en ligne avant de l'intégrer : https://gsmdeblocageserveur.com/api_docs.php.
+| Action | Paramètres | Utilisation |
+| --- | --- | --- |
+| `accountinfo` | Aucun | Lire le solde et les informations du compte |
+| `imeiservicelist` | Aucun | Catalogue IMEI et serveur, hors services de type FILE |
+| `serverservicelist` | Aucun | Catalogue des services de type SERVER |
+| `fileservicelist` | Aucun | Catalogue des services de type FILE |
+| `getimeiservicedetails` | `ID` | Détail d'un service importable |
+| `placeimeiorder` | `ID` et champs de commande | Soumettre une commande individuelle |
+| `placeserverorder` | `ID` et champs de commande | Alias pour une commande de service serveur |
+| `getimeiorder` | `ID` (= identifiant de commande retourné) | Lire le statut et le résultat |
+| `getserverorder` | `ID` (= identifiant de commande retourné) | Alias pour consulter une commande serveur |
+| `placeimeiorderbulk` | Objet JSON/base64 indexé par référence | Soumettre plusieurs commandes |
+| `getimeiorderbulk` | Objet JSON/base64 indexé par référence | Lire plusieurs statuts |
+| `placebulkorder` | Objet JSON/base64 indexé par référence | Format groupé utilisé par le client Laravel/GSM Theme de ce dépôt |
 
-## Catalogue et validation
+Les actions et les noms ci-dessus sont repris du contrôleur actuellement installé. Les services de type FILE sont disponibles via `fileservicelist`, pas via `imeiservicelist`.
 
-Les services publiés contiennent notamment un identifiant, un nom, un type (`IMEI` ou `SERVER`), un prix revendeur (`CREDIT`) et un délai (`TIME`). Les champs additionnels sont décrits par `Requires.Custom`. Les services IMEI utilisent également `CUSTOM` pour décrire le champ principal.
+## Structure du catalogue
 
-Avant l'import, vérifiez au minimum :
+Chaque service importable expose notamment :
 
-- `SERVICEID` est un entier positif et unique ;
-- `SERVICENAME` n'est pas vide ;
-- `CREDIT` est numérique et strictement positif ;
-- `SERVICETYPE` vaut `IMEI` ou `SERVER` ;
-- `Requires.Custom` est un tableau ;
-- pour un service IMEI, `CUSTOM` décrit le champ principal et sa longueur maximale.
+- `SERVICEID` : identifiant du service ;
+- `SERVICETYPE` : `IMEI` ou `SERVER` ;
+- `SERVICENAME` : nom public ;
+- `CREDIT` : prix revendeur publié ;
+- `TIME` et `INFO` : délai et informations ;
+- `Requires.Custom` : champs additionnels ;
+- `CUSTOM` : description du champ principal pour un service IMEI.
 
-Ne fabriquez pas de champ ou de valeur par défaut si la réponse ne respecte pas le schéma. Ignorez le service et signalez-le pour vérification.
+Le serveur filtre les services qui ne respectent pas le format Dhru : identifiant positif, nom non vide, prix positif, type pris en charge et structure des champs valide. Les services FILE sont servis séparément.
+
+Pour les champs additionnels, envoyez un objet dont les clés correspondent exactement aux valeurs `fieldname` du catalogue. Le contrôleur accepte `CUSTOMFIELD` sous forme de JSON, de base64(JSON), ou de tableau. Pour une intégration portable, utilisez base64(JSON).
+
+## Commande individuelle
+
+Exemple de requête XML :
+
+```bash
+curl -s -X POST "https://gsmdeblocageserveur.com/public/api/index.php" \
+  --data-urlencode "username=$GSM_USER" \
+  --data-urlencode "apiaccesskey=$GSM_KEY" \
+  -d "action=placeimeiorder" \
+  -d "requestformat=JSON" \
+  --data-urlencode "parameters=<PARAMETERS><ID>123</ID><IMEI>356789012345678</IMEI></PARAMETERS>"
+```
+
+Pour les champs personnalisés, placez `CUSTOMFIELD` dans les paramètres et encodez l'objet JSON en base64. Le serveur traduit ensuite la demande vers l'action REST interne `order`.
+
+En cas de succès, la réponse contient `SUCCESS[0].REFERENCEID`. Conservez cet identifiant : il sert au suivi. Une commande peut débiter le solde du compte.
 
 ## Commandes groupées
 
-L'exemple client du dépôt utilise `placebulkorder`. Le paramètre `parameters` est un JSON encodé en base64, indexé par votre référence locale. Chaque élément comprend :
+Le client PHP et le contrôleur Laravel de ce dépôt utilisent `placebulkorder`. Le paramètre `parameters` est un objet JSON encodé en base64, indexé par votre référence locale :
 
 ```json
 {
-  "1001": {
+  "7": {
     "ID": 25,
     "QNT": 1,
     "CUSTOMFIELD": "eyJ1c2VybmFtZSI6ImV4YW1wbGUifQ=="
@@ -59,30 +84,37 @@ L'exemple client du dépôt utilise `placebulkorder`. Le paramètre `parameters`
 }
 ```
 
-`CUSTOMFIELD` contient les champs du service, eux-mêmes encodés en base64(JSON). Pour un service IMEI, l'exemple utilise la clé `IMEI`. Pour un service serveur, utilisez les noms `fieldname` retournés dans `Requires.Custom`.
+Ici, `ID` est le SERVICEID du catalogue. `CUSTOMFIELD` est lui-même un objet JSON encodé en base64. La réponse `SUCCESS` contient un résultat par référence locale, avec `status` égal à `success` ou `error`. En cas de succès, enregistrez `referenceid`.
 
-La réponse groupée documentée dans le client PHP renvoie un objet `SUCCESS` indexé par votre référence locale. En cas de succès, conservez `referenceid`. En cas d'erreur, consultez `message`.
+Le serveur accepte au maximum 100 éléments par requête groupée.
 
-## Statuts
+## Suivi des commandes
 
-| Valeur | Sens |
+Pour `getimeiorder`, envoyez dans `parameters` un objet contenant `ID` égal au `REFERENCEID` retourné lors de la création.
+
+| STATUS | Signification |
 | --- | --- |
 | 0 | En attente |
 | 1 | En cours |
-| 3 | Rejetée (remboursement selon les règles du service) |
-| 4 | Terminée |
+| 3 | Rejetée ; le serveur déclenche le remboursement selon les règles internes |
+| 4 | Terminée ; le résultat est dans `CODE` |
 
-Le champ `CODE` contient le résultat final ou le motif du rejet lorsque le traitement est terminé.
+Le serveur vérifie que la commande appartient au compte authentifié. Pour éviter les appels inutiles, n'interrogez pas une commande plus d'une fois par minute.
 
-## Exemple de lecture seule
+## Test de lecture seule
 
 ```bash
-curl -s -X POST "https://gsmdeblocageserveur.com/public/api/index.php" \
-  --data-urlencode "username=$GSM_USER" \
-  --data-urlencode "apiaccesskey=$GSM_KEY" \
-  -d "action=accountinfo" -d "requestformat=JSON"
+export GSM_USER="votre@email.com"
+export GSM_KEY="VOTRE_CLE_API"
+php tests/dhru_readonly_test.php
 ```
 
-## Attention
+Le test vérifie l'authentification, le catalogue, les détails d'un service et le rejet d'une clé incorrecte. Il ne crée aucune commande.
 
-`examples/dhru_place_order.php` soumet une vraie commande et peut débiter le compte. Ne l'exécutez pas pour un simple test de connexion.
+## Sécurité
+
+- Gardez la clé ou le token uniquement côté serveur.
+- Utilisez HTTPS.
+- Ne placez pas les identifiants dans le code frontend ou un dépôt public.
+- Ne partagez jamais les réponses contenant des données personnelles sans les nettoyer.
+- L'exemple `examples/dhru_place_order.php` passe une vraie commande et peut débiter le solde.

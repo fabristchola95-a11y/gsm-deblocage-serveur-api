@@ -14,13 +14,33 @@ $fail = 0;
 $check = function (string $name, bool $ok, string $detail) use (&$fail) { echo ($ok ? '[OK]   ' : '[ECHEC] ') . $name . ' — ' . $detail . "\n"; if (!$ok) $fail++; };
 
 $a = call($url, $user, $key, 'accountinfo');
-$info = $a['SUCCESS'][0]['AccoutInfo'] ?? null;
+$info = $a['SUCCESS'][0]['AccountInfo'] ?? $a['SUCCESS'][0]['AccoutInfo'] ?? null;
 $check('accountinfo', is_array($info), $info ? 'solde ' . $info['credit'] . ' ' . $info['currency'] : json_encode($a));
 
 $l = call($url, $user, $key, 'imeiservicelist');
 $n = 0; $first = 0;
 foreach (($l['SUCCESS'][0]['LIST'] ?? []) as $g) foreach ($g['SERVICES'] as $s) { $n++; $first = $first ?: (int) $s['SERVICEID']; }
 $check('imeiservicelist', $n > 0, $n . ' services');
+$schemaErrors = 0;
+foreach (($l['SUCCESS'][0]['LIST'] ?? []) as $g) foreach (($g['SERVICES'] ?? []) as $s) {
+    $type = strtoupper((string) ($s['SERVICETYPE'] ?? ''));
+    $valid = (int) ($s['SERVICEID'] ?? 0) > 0
+        && trim((string) ($s['SERVICENAME'] ?? '')) !== ''
+        && is_numeric($s['CREDIT'] ?? null) && (float) $s['CREDIT'] > 0
+        && in_array($type, ['IMEI', 'SERVER'], true)
+        && is_array($s['Requires.Custom'] ?? null);
+    if ($type === 'IMEI') {
+        $c = $s['CUSTOM'] ?? null;
+        $valid = $valid && is_array($c) && !empty($c['allow'])
+            && trim((string) ($c['customname'] ?? '')) !== '' && (int) ($c['maxlength'] ?? 0) > 0;
+    }
+    foreach (($s['Requires.Custom'] ?? []) as $field) {
+        $valid = $valid && is_array($field) && trim((string) ($field['fieldname'] ?? '')) !== ''
+            && in_array((string) ($field['fieldtype'] ?? ''), ['text', 'dropdown'], true);
+    }
+    if (!$valid) $schemaErrors++;
+}
+$check('schéma Dhru importable', $schemaErrors === 0, $schemaErrors . ' service(s) incompatible(s) exposé(s)');
 
 if ($first) {
     $d = call($url, $user, $key, 'getimeiservicedetails', "<PARAMETERS><ID>$first</ID></PARAMETERS>");

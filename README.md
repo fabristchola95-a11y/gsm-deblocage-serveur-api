@@ -42,7 +42,7 @@ GSMDS_API_KEY=VOTRE_CLE_API
 | [Test Dhru](tests/dhru_readonly_test.php) | Vérification lecture seule du format Dhru |
 | [Test REST](tests/rest_readonly_test.php) | Vérification lecture seule du format REST |
 
-Les routes de démonstration du fichier `routes/web.php` ne doivent pas être publiées sans authentification et autorisation adaptées.
+Le fichier `routes/web.php` ne publie volontairement aucune route de test par défaut : ajoutez uniquement des routes de lecture dans votre espace d'administration protégé. Toute route de commande doit être en POST, validée côté serveur et protégée.
 
 ## Documentation et schémas
 

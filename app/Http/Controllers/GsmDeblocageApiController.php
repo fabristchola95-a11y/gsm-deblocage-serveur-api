@@ -8,7 +8,7 @@
 
     Installation :
       1. Copiez ce fichier dans app/Http/Controllers/
-      2. Copiez routes/web.php (ou ajoutez les 4 routes dans le vôtre)
+      2. Consultez routes/web.php : aucune route de test n'est activée par défaut.
       3. Ajoutez vos identifiants dans .env :
             GSMDS_API_URL=https://gsmdeblocageserveur.com/
             GSMDS_API_USERNAME=votre@email.com
@@ -47,7 +47,7 @@ class GsmDeblocageApiController extends Controller
     {
         $api = $this->credentials();
         $parsed = parse_url($api['url']);
-        $url = $parsed['scheme'] . '://' . $parsed['host'] . '/public/api/index.php';
+        if (empty($parsed['scheme']) || empty($parsed['host'])) {\n            return ['ERROR' => [['MESSAGE' => 'GSMDS_API_URL doit être une URL HTTPS valide']]];\n        }\n        $port = isset($parsed['port']) ? ':' . (int) $parsed['port'] : '';\n        $url = $parsed['scheme'] . '://' . $parsed['host'] . $port . '/public/api/index.php';
 
         $jsonParams = $para ? base64_encode(json_encode($para)) : '';
 
@@ -205,62 +205,18 @@ class GsmDeblocageApiController extends Controller
         */
     }
 
-    // PASSER DES COMMANDES (jusqu'à 100 par appel)
+    /*
+     * Sécurité : aucun exemple de commande prérempli n'est exécuté ici.
+     * Une commande Dhru débite réellement le solde. Utilisez le client PHP
+     * GsmDeblocageApi::placeOrders() depuis une route POST protégée, après
+     * validation serveur du SERVICEID, des champs et du montant.
+     */
     public function placeOrder()
     {
-        $orders = [
-            0 => [
-                'id'            => 7,      // votre numéro de commande (il revient dans la réponse)
-                'api_server_id' => 25,     // SERVICEID chez GSM Déblocage Serveur
-                'name'          => 'UnlockTool 1 Year Activation',
-                'qnt'           => 1,
-                'fields'        => [       // les "fieldname" de Requires.Custom
-                    'username' => 'identifiant_unlocktool',
-                ],
-            ],
-            1 => [
-                'id'            => 8,
-                'api_server_id' => 123,    // service IMEI
-                'name'          => 'ITEL | INFINIX | TECNO | SONIM INFO',
-                'qnt'           => 1,
-                'fields'        => [       // service IMEI : envoyez l'IMEI (ou le n° de série) sous la clé "IMEI"
-                    'IMEI' => '356789012345678',
-                ],
-            ],
-        ];
-
-        $params = [];
-        foreach ($orders as $order) {
-            $params[$order['id']]['ID'] = $order['api_server_id'];
-            $params[$order['id']]['QNT'] = $order['qnt'];
-            $params[$order['id']]['CUSTOMFIELD'] = base64_encode(json_encode($order['fields'] ?? []));
-        }
-
-        $response = $this->intGsmDeblocageApi('placebulkorder', $params);
-        return $response;
-
-        /* Exemple de réponse
-           - Le montant est débité de votre solde au moment de la commande.
-           - Gardez "referenceid" : il sert à suivre la commande avec getOrder().
-           - Les commandes refusées sont aussi dans "SUCCESS", avec "status": "error".
-            {
-                "SUCCESS": {
-                    "7": {
-                        "status": "success",
-                        "message": "Order received",
-                        "referenceid": 1001   // à enregistrer dans votre base
-                    },
-                    "8": {
-                        "status": "error",
-                        "message": "Solde insuffisant."
-                    }
-                },
-                "apiversion": "6.1"
-            }
-
-           Messages d'erreur possibles : "Champ obligatoire manquant : Username.", "Solde insuffisant.",
-           "Service introuvable ou inactif.", "Authentication Failed".
-        */
+        return response()->json([
+            'success' => false,
+            'message' => 'Route de démonstration désactivée. Implémentez une route POST protégée et validez les données avant d’appeler placeOrders().',
+        ], 501);
     }
 
     // STATUT ET RÉSULTAT DES COMMANDES

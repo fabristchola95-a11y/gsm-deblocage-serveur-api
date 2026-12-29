@@ -47,7 +47,11 @@ class GsmDeblocageApiController extends Controller
     {
         $api = $this->credentials();
         $parsed = parse_url($api['url']);
-        if (empty($parsed['scheme']) || empty($parsed['host'])) {\n            return ['ERROR' => [['MESSAGE' => 'GSMDS_API_URL doit être une URL HTTPS valide']]];\n        }\n        $port = isset($parsed['port']) ? ':' . (int) $parsed['port'] : '';\n        $url = $parsed['scheme'] . '://' . $parsed['host'] . $port . '/public/api/index.php';
+        if (empty($parsed['scheme']) || empty($parsed['host'])) {
+            return ['ERROR' => [['MESSAGE' => 'GSMDS_API_URL doit être une URL HTTPS valide']]];
+        }
+        $port = isset($parsed['port']) ? ':' . (int) $parsed['port'] : '';
+        $url = $parsed['scheme'] . '://' . $parsed['host'] . $port . '/public/api/index.php';
 
         $jsonParams = $para ? base64_encode(json_encode($para)) : '';
 
@@ -77,9 +81,10 @@ class GsmDeblocageApiController extends Controller
 
             return $response->json() ?? ['ERROR' => [['MESSAGE' => 'Réponse invalide du serveur']]];
         } catch (\Throwable $e) {
+            report($e);
             return [
                 'ERROR' => [
-                    ['MESSAGE' => $e->getMessage()],
+                    ['MESSAGE' => 'Connexion à l’API impossible. Vérifiez la configuration et réessayez.'],
                 ],
             ];
         }
@@ -250,7 +255,8 @@ class GsmDeblocageApiController extends Controller
                     "SUCCESS": [
                         {
                             "STATUS": "4",
-                            "CODE": "Model: SM-A525F\nFRP: OFF",
+                            "CODE": "Model: SM-A525F
+FRP: OFF",
                             "COMMENTS": ""
                         }
                     ]

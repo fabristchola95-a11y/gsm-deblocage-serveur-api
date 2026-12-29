@@ -115,3 +115,25 @@ bash examples/curl_examples.sh
 - Interrogez un statut au plus une fois par minute par commande.
 
 Support : WhatsApp +243 89 40 97 937 — support@gsmdeblocageserveur.com
+
+
+## Règles de compatibilité et d'import des services
+
+Le fichier `api-standard/PublicApiController.php` est un **modèle de contrôleur à adapter** pour les développeurs qui veulent exposer leur propre catalogue au format Dhru/GSM Theme. Il contient volontairement quatre méthodes « À BRANCHER » : il ne fonctionne pas en production tant que l'authentification, le catalogue, la création de commande et la lecture des résultats ne sont pas reliés à leur base.
+
+Pour importer un service depuis GSM Déblocage Serveur, le logiciel client doit vérifier la réponse `imeiservicelist` avant d'enregistrer le service. Le service doit avoir :
+- un `SERVICEID` entier strictement positif et unique ;
+- un `SERVICENAME` non vide ;
+- un `CREDIT` numérique strictement positif (prix revendeur, jamais le coût fournisseur) ;
+- un `SERVICETYPE` égal à `IMEI` ou `SERVER` ;
+- un tableau `Requires.Custom` valide, avec un `fieldname` pour chaque champ ;
+- pour `IMEI`, un objet `CUSTOM` valide avec `allow`, `customname` et une longueur maximale positive.
+
+Si un de ces contrôles échoue, le client doit **ignorer le service et ne pas l'importer**. Il ne doit pas fabriquer de valeur par défaut ni enregistrer un service incomplet. Le même contrôle doit être appliqué au détail `getimeiservicedetails` et avant toute commande.
+
+Sur notre endpoint Dhru, ces contrôles sont également appliqués côté serveur : les services incompatibles sont exclus de la liste et du détail, et les commandes directes avec leur ID sont refusées. Le format REST JSON est distinct et possède ses propres contrôles.
+
+Les endpoints officiels de ce site sont :
+- Documentation : https://gsmdeblocageserveur.com/api_docs.php
+- Tutoriel : https://gsmdeblocageserveur.com/api_tutorial.php
+- Accès API : https://gsmdeblocageserveur.com/api_access.php
